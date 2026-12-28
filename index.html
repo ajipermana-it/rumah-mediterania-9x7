@@ -2,7 +2,7 @@
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Denah 3D rumah mediterania tropis 9,1 × 7,5 m</title>
-<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light"><meta name="robots" content="noindex">
 <meta name="description" content="Putar, perbesar, dan ketuk ruangnya. Desain rumah dua lantai dari KonstruksiMu.">
 <meta property="og:title" content="Denah 3D rumah mediterania tropis 9,1 × 7,5 m">
 <meta property="og:description" content="Putar, perbesar, dan ketuk ruangnya. Desain rumah dua lantai dari KonstruksiMu.">
@@ -16,12 +16,12 @@
 <style>
 :root{--ink:#0f172a;--soft:#475467;--or:#ff5a00;--bg:#e6d5c0;color-scheme:light}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}body{position:fixed;inset:0}
+html{background:var(--bg)}html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}body{position:fixed;inset:0}
 body{background:var(--bg);color:var(--ink);font:500 16px/1.5 Inter,system-ui,sans-serif}
 ::selection{background:var(--or);color:var(--ink)}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-#kanvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#kanvas{visibility:hidden;position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #kanvas:active{cursor:grabbing}
 #lapis{position:fixed;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;will-change:opacity}
 #alat{position:fixed;right:12px;top:12px;display:grid;gap:8px}
@@ -97,7 +97,7 @@ button{transition:background-color .15s,color .15s,transform .12s}button:active{
 @media(prefers-reduced-motion:reduce){*,::before,::backdrop{animation:none!important;transition:none!important}}
 </style></head><body>
 <canvas id="kanvas" aria-label="Maket 3D rumah. Pilih nama ruang untuk membaca penjelasannya."></canvas>
-<canvas id="lapis" aria-hidden="true"></canvas><div id="label"></div>
+<canvas id="lapis" aria-hidden="true"></canvas><div id="label" class="samar"></div>
 <div id="alat">
 <button id="dekat" aria-label="Perbesar"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 <button id="jauh" aria-label="Perkecil"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
@@ -156,25 +156,26 @@ const v3=(x,y,z)=>new T.Vector3(x,y,z),MD=window.MODEL;if(!MD)throw Error('model
 const S=new T.Scene();S.background=new T.Color('#e6d5c0');
 const G={1:new T.Group(),atas:new T.Group(),2:new T.Group(),atas2:new T.Group(),3:new T.Group(),luar:new T.Group()};Object.values(G).forEach(g=>S.add(g));   // luar = pagar dan tanaman tinggi, hanya di tampilan Luar
 const warna=c=>new T.Color().setRGB(c[0]/255,c[1]/255,c[2]/255,T.SRGBColorSpace),TEMBUS={gorden_kerai:.8,vitrase:.62},BHN={},muat=[];
-const bahan=(n,h)=>BHN[n+h]??=(()=>{if(n=='kaca')return new T.MeshStandardMaterial({color:'#a8cfe0',roughness:.1,transparent:true,opacity:.3,depthWrite:false,side:T.DoubleSide});if(n=='tutup')return new T.MeshStandardMaterial({color:'#3a4150',roughness:.8,side:T.DoubleSide});
+const bahan=(n,h,b='')=>BHN[n+h+b]??=(()=>{const m=buatBahan(n,h);m.forceSinglePass=true;return m})();   // b = tanpa bayangan. Satu bahan untuk benda berbayang dan tidak, atau kaca dua sisi, membuat three.js menyusun ulang program tiap bingkai
+const buatBahan=(n,h)=>{if(n=='kaca')return new T.MeshStandardMaterial({color:'#a8cfe0',roughness:.1,transparent:true,opacity:.3,depthWrite:false,side:T.DoubleSide});if(n=='tutup')return new T.MeshStandardMaterial({color:'#3a4150',roughness:.8,side:T.DoubleSide});
  if(n.startsWith('polos'))return new T.MeshStandardMaterial({vertexColors:true,roughness:n=='polos'?.8:.4,side:T.DoubleSide,flatShading:!h});const b=MD.bahan[n],m=new T.MeshStandardMaterial({roughness:Math.max(.35,b.r??.8),side:T.DoubleSide,flatShading:!h});if(b.c)m.color=warna(b.c);if(TEMBUS[n]){m.transparent=true;m.opacity=TEMBUS[n];m.depthWrite=false}if(b.e){m.emissive=new T.Color('#ffdca0');m.emissiveIntensity=.8}
- if(b.t){const i=new Image(),t=new T.Texture(i);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;i.src=b.t;muat.push(i.decode().then(()=>{t.needsUpdate=true}));m.map=t}return m})();
+ if(b.t){const i=new Image(),t=new T.Texture(i);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;i.src=b.t;muat.push(i.decode().then(()=>{t.needsUpdate=true},()=>{m.map=null}));m.map=t}return m};
 const POTONGAN=[];   // tepi gelap potongan tembok, hanya tampil di lantai yang sedang dibuka
-{const d=new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(MD.data),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()),[px,py,pz]=MD.pusat,palet=MD.palet.map(c=>warna(c).toArray());MD.data='';let o=0;
+{const d=new Uint8Array(await new Response((await fetch('data:application/octet-stream;base64,'+MD.data)).body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()),[px,py,pz]=MD.pusat,palet=MD.palet.map(c=>warna(c).toArray());MD.data='';let o=0;
  // angka disimpan sebagai selisih dari angka sebelumnya, bita rendah dan tinggi terpisah (lihat tulis() di ekspor.py)
  const baca=(n,b)=>{const a=b==4?new Uint32Array(n):new Int16Array(n);let v=0;for(let i=0;i<n;i++){let x=0;for(let k=0;k<b;k++)x|=d[o+k*n+i]<<8*k;v+=b==2?x<<16>>16:x;a[i]=v}o+=n*b;return a};
  for(const e of MD.bagian){const a=new T.BufferGeometry(),n=e.n,X=baca(n,2),Y=baca(n,2),Z=baca(n,2),P=new Float32Array(n*3);for(let i=0;i<n;i++){P[i*3]=X[i]/MD.skala+px-CX;P[i*3+1]=Y[i]/MD.skala+py;P[i*3+2]=Z[i]/MD.skala+CY-pz}a.setAttribute('position',new T.BufferAttribute(P,3));
   if(e.u){const u=baca(n,2),v=baca(n,2),U=new Float32Array(n*2);for(let i=0;i<n;i++){U[i*2]=u[i]/1000;U[i*2+1]=v[i]/1000}a.setAttribute('uv',new T.BufferAttribute(U,2))}
   if(e.w){const w=baca(n,2),W=new Float32Array(n*3);for(let i=0;i<n;i++)W.set(palet[w[i]],i*3);a.setAttribute('color',new T.BufferAttribute(W,3))}
   a.setIndex(new T.BufferAttribute(baca(e.k,4),1));a.computeVertexNormals();
-  const[nm,pintu]=e.m.split('@'),m=new T.Mesh(a,bahan(nm,e.h)),jernih=nm=='kaca'||TEMBUS[nm];m.castShadow=!jernih&&e.m!='tutup';m.receiveShadow=!jernih&&!pintu;if(jernih)m.renderOrder=1;G[e.g].add(m);if(e.m=='tutup')POTONGAN.push([e.g,m])}}
+  const[nm,pintu]=e.m.split('@'),jernih=nm=='kaca'||TEMBUS[nm],m=new T.Mesh(a,bahan(nm,e.h,jernih||pintu?'':'b'));m.castShadow=!jernih&&e.m!='tutup';m.receiveShadow=!jernih&&!pintu;if(jernih)m.renderOrder=1;G[e.g].add(m);if(e.m=='tutup')POTONGAN.push([e.g,m])}}
 // bidang tak terlihat di tiap ruang: tempat ketukan dan sorotan oranye
 for(const r of RUANG){r.m=new T.MeshBasicMaterial({color:'#ff6a14',transparent:true,opacity:0,depthWrite:false});for(const[a,b,c,d]of r.r){const p=new T.Mesh(new T.PlaneGeometry(c-a,d-b),r.m);p.rotation.x=-Math.PI/2;p.position.set((a+c)/2-CX,(r.l==1?D1:Z2)+Math.max(0,r.z||0)+.025,CY-(b+d)/2);p.renderOrder=2;G[r.l].add(p)}}
 {const t=new T.Mesh(new T.PlaneGeometry(60,60),new T.ShadowMaterial({color:'#5b3d20',opacity:.26}));t.rotation.x=-Math.PI/2;t.position.y=-.11;t.receiveShadow=true;S.add(t)}
 
 /* ===== CAHAYA, KAMERA, KENDALI ===== */
 const tegak=matchMedia('(max-width:799px) and (orientation:portrait)');let tajam=Math.min(devicePixelRatio,2);
-const R=new T.WebGLRenderer({canvas:$('kanvas'),antialias:true});R.setPixelRatio(tajam);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
+const R=new T.WebGLRenderer({canvas:$('kanvas'),antialias:true});R.setPixelRatio(tajam);R.debug.checkShaderErrors=false;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
 S.add(new T.HemisphereLight('#ffffff','#ddd2c4',2.15));const sun=new T.DirectionalLight('#fff3e4',2.4);sun.position.set(-6,14,14);sun.castShadow=true;sun.shadow.mapSize.setScalar(tegak.matches?1536:2048);Object.assign(sun.shadow.camera,{left:-11,right:11,top:11,bottom:-11,near:1,far:45});sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;S.add(sun);
 const cam=new T.PerspectiveCamera(32,1,.5,200),ctl=new OrbitControls(cam,$('kanvas'));Object.assign(ctl,{enableDamping:true,dampingFactor:.09,minDistance:4,maxDistance:90,maxPolarAngle:1.5,zoomSpeed:1.1,rotateSpeed:.8});
 let lt=1,pilih=null,terbang=null,kotor=true;const diam=matchMedia('(prefers-reduced-motion:reduce)').matches,dasar=()=>[D1,Z2,Z2+TD][lt-1];
@@ -198,7 +199,7 @@ function panel(){const I=$('isi');$('ket').hidden=!pilih;$('wa').href='https://w
 const tulis=()=>{const b=$('panel').classList.contains('penuh'),r=$('rinci');r.textContent=b?'Ringkas':'Baca keterangan';r.setAttribute('aria-expanded',b)};
 function kartu(q){if(q.kartu)return q.kartu;
  const a=el('div',0,'atas'),t=el('button');t.id='tutup';t.setAttribute('aria-label','Tutup penjelasan');t.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';t.onclick=()=>pilihRuang(null);a.append(el('h2',q.j||q.n),t);const u=el('ul');q.p.forEach(x=>u.append(el('li',x)));
- const F=FOTO[q.l+' '+q.n]||[],f=el('div',0,'foto');F.forEach(([b,k],i)=>{const o=el('button'),m=el('img');m.decoding='sync';if(i)m.loading='lazy';m.src=`foto/kecil/${b}.jpg`;m.alt='';m.onerror=()=>o.remove();o.setAttribute('aria-label','Perbesar foto: '+k);o.append(m);if(F.length>1)o.append(el('span',k));o.onclick=()=>besarkan(F,i);f.append(o)});
+ const F=FOTO[q.l+' '+q.n]||[],f=el('div',0,'foto');F.forEach(([b,k],i)=>{const o=el('button'),m=el('img');m.decoding='sync';if(i)m.loading='lazy';m.src=`foto/kecil/${b}.jpg`;m.alt='';m.onerror=()=>{if(m.dataset.ulang)return o.remove();m.dataset.ulang=1;setTimeout(()=>m.src=`foto/kecil/${b}.jpg?ulang`,1500)};o.setAttribute('aria-label','Perbesar foto: '+k);o.append(m);if(F.length>1)o.append(el('span',k));o.onclick=()=>besarkan(F,i);f.append(o)});
  const r=el('button');r.id='rinci';r.onclick=()=>{$('panel').classList.toggle('penuh');tulis();$('isi').scrollTop=0;dekati(pilih)};
  return q.kartu=[a,el('p',q.u,'ukuran'),r,...(F.length?[f]:[]),el('p',q.t,'teks'),u]}
 let foto=[],fke=0;const dlg=$('besar');
@@ -225,7 +226,8 @@ function gambar(dt){if(!gerak){R.render(S,cam);return}
  lapis.style.opacity=1-e;tampil(ke,m,naik);R.render(S,cam);
  if(gerak.k==1){tingkat=ke;gerak=null;kotor=true;if(lalu&&lalu!=ke)pindah(lalu);else samar(!!pembuka)}}
 function aturLantai(l){lt=l;$('cip').scrollLeft=0;$('cip').replaceChildren(...RUANG.filter(r=>r.l==l).map(r=>r.cip));pindah(l);document.querySelectorAll('#lantai button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l==l))}
-function gantiLantai(l){aturLantai(l);pilihRuang(null);setTimeout(()=>RUANG.forEach(r=>r.l==l&&kartu(r)),700)}
+function gantiLantai(l){aturLantai(l);pilihRuang(null);if(!pembuka)siapkanKartu(l)}
+const siapkanKartu=l=>setTimeout(()=>RUANG.forEach(r=>r.l==l&&kartu(r)),1000);   // setelah animasi selesai, supaya foto kecil tidak menyela gerakan
 document.querySelectorAll('#lantai button').forEach(b=>b.onclick=()=>gantiLantai(+b.dataset.l));
 const zum=f=>{const a=cam.position.clone().sub(ctl.target),d=Math.min(90,Math.max(4,a.length()*f));ke(ctl.target.clone(),a.normalize(),d)};$('dekat').onclick=()=>zum(.72);$('jauh').onclick=()=>zum(1.38);$('awal').onclick=()=>gantiLantai(3);   // tombol lantai sudah mengembalikan kamera tiap lantai
 // ketuk (bukan geser) pada maket
@@ -240,16 +242,19 @@ let lebar=innerWidth;addEventListener('resize',()=>{ukur();if(innerWidth!=lebar)
 // HP lambat: ketajaman diturunkan bertahap bila rata-rata bingkai saat bergerak lebih dari 40 md
 let akhir=0,berat=16,hitung=0;function ringankan(ms){if(ms>250)return;berat+=(ms-berat)*.08;if(++hitung>25&&berat>40&&tajam>1){tajam=Math.max(1,tajam*.75);R.setPixelRatio(tajam);hitung=0;berat=16}}
 $('kanvas').addEventListener('webglcontextrestored',()=>{bayang.clear();siapkan(lt);tingkat=lt;tampil(lt);kotor=true});
-R.setAnimationLoop(t=>{if(akhir&&(pembuka||terbang||gerak))ringankan(t-akhir);const dt=Math.min(40,t-(akhir||t));akhir=t;if(pembuka)pembuka(dt);else if(terbang){const f=terbang;f.k=Math.min(1,f.k+dt/LAMA);const e=halus(f.k);cam.position.lerpVectors(f.p0,f.p1,e);ctl.target.lerpVectors(f.t0,f.t1,e);pusat(f.o0.map((x,i)=>x+(f.o1[i]-x)*e));kotor=true;if(f.k==1)terbang=null}if(!pembuka)ctl.update();if(kotor||gerak){kotor=false;gambar(dt);label()}});
+const putar=t=>{if(akhir&&(pembuka||terbang||gerak))ringankan(t-akhir);const dt=Math.min(40,t-(akhir||t));akhir=t;if(pembuka)pembuka(dt);else if(terbang){const f=terbang;f.k=Math.min(1,f.k+dt/LAMA);const e=halus(f.k);cam.position.lerpVectors(f.p0,f.p1,e);ctl.target.lerpVectors(f.t0,f.t1,e);pusat(f.o0.map((x,i)=>x+(f.o1[i]-x)*e));kotor=true;if(f.k==1)terbang=null}if(!pembuka)ctl.update();if(kotor||gerak){kotor=false;gambar(dt);label()}};
 // animasi pembuka: rumah utuh berputar, atap lalu lantai 2 terangkat dan memudar, berhenti di lantai 1. Sentuhan apa pun melewatinya.
 let pembuka=null;
 function mulaiPembuka(){const pose=l=>{lt=l;ke.siap=0;utuh();return[ctl.target.clone(),new T.Spherical().setFromVector3(cam.position.clone().sub(ctl.target))]},[t0,s0]=pose(3),[t1,s1]=pose(1);s0.theta-=1;if(innerWidth<innerHeight)s0.radius*=1.45;s0.phi=Math.min(1.25,s0.phi+.3);
  const sp=new T.Spherical(),acara=['pointerdown','keydown','wheel','resize'];let t=0,tahap=3;pindah(3,true);samar(true);ctl.enabled=false;
- const selesai=()=>{if(!pembuka)return;pembuka=null;ctl.enabled=true;pindah(lt);pilih?dekati(pilih):utuh();acara.forEach(e=>removeEventListener(e,lewati,true))};
+ const selesai=()=>{if(!pembuka)return;pembuka=null;ctl.enabled=true;pindah(lt);pilih?dekati(pilih):utuh();siapkanKartu(lt);acara.forEach(e=>removeEventListener(e,lewati,true))};
  const lewati=e=>{if(e.type=='pointerdown')e.stopPropagation();selesai()};acara.forEach(e=>addEventListener(e,lewati,true));
  pembuka=dt=>{t+=dt/4400;if(t>=1)return selesai();if(t>.34&&tahap==3)pindah(tahap=2);if(t>.6&&tahap==2)pindah(tahap=1);const k=halus(t);
   ctl.target.lerpVectors(t0,t1,k);sp.set(s0.radius+(s1.radius-s0.radius)*k,s0.phi+(s1.phi-s0.phi)*k,s0.theta+(s1.theta-s0.theta)*k);cam.position.setFromSpherical(sp).add(ctl.target);cam.lookAt(ctl.target);kotor=true}}
-Promise.race([Promise.all([document.fonts.ready,...muat]),new Promise(r=>setTimeout(r,4000))]).then(()=>{ukur();bukaPanel(besar()&&innerHeight>560);gantiLantai(1);$('pesan').remove();if(!diam)mulaiPembuka()});
+// Rumah baru ditampilkan setelah gambar bahan, program, dan bayangan ketiga lantai siap: tidak ada layar hitam, tidak ada macet di tengah animasi. Huruf tidak ditunggu.
+await Promise.all(muat);ukur();bukaPanel(besar()&&innerHeight>560);
+for(const l of[1,2,3]){lt=l;ke.siap=0;utuh();tampil(l);await R.compileAsync(S,cam);siapkan(l);await new Promise(requestAnimationFrame)}
+ke.siap=0;pembuka=diam?null:()=>{};gantiLantai(1);if(!diam)mulaiPembuka();R.setAnimationLoop(putar);$('kanvas').style.visibility='visible';$('pesan').remove();
 document.fonts.addEventListener('loadingdone',()=>{RUANG.forEach(r=>r.w=null);kotor=true});
 
 // Pemeriksaan tembus dan ukuran dilakukan di Blender: AUDIT=1 pada rumah.py. audit.js (lebar jalan) hanya cocok dengan revisi-7.html.
